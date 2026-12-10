@@ -1,0 +1,39 @@
+name: Tasas diarias
+
+on:
+  schedule:
+    - cron: "45 10 * * *"   # 10:45 UTC = 5:45 a.m. Bogotá (margen por demoras de GitHub)
+  workflow_dispatch:         # botón "Run workflow" para correrlo a mano
+
+permissions:
+  contents: write            # para poder hacer commit de data/tasas.csv
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Consultar tasas
+        run: python -m src.tasas
+        env:
+          # Opcionales: si no existen, solo se guarda en el repo
+          TENANT_ID: ${{ secrets.TENANT_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          SP_HOST: ${{ secrets.SP_HOST }}
+          SP_SITE: ${{ secrets.SP_SITE }}
+
+      - name: Guardar CSV en el repo
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/tasas.csv
+          git diff --cached --quiet || git commit -m "Tasas $(TZ=America/Bogota date +%F)"
+          git push
